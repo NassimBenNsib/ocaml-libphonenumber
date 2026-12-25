@@ -1,5 +1,7 @@
 # ocaml-libphonenumber
 
+![ocaml-libphonenumber: parse, validate and format phone numbers in pure OCaml](https://raw.githubusercontent.com/NassimBenNsib/ocaml-libphonenumber/main/assets/banner.png)
+
 Parse, validate and format phone numbers in OCaml.
 
 A pure OCaml port of the core of Google's [libphonenumber](https://github.com/google/libphonenumber), using its numbering plan metadata for every country. No C bindings and no runtime data files: the metadata is compiled in at build time.
