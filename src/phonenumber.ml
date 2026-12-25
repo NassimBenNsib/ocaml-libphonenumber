@@ -117,7 +117,9 @@ let region number =
               | None -> type_in m number.national_number <> Unknown))
         regions
 
+(* As in libphonenumber, this one function accepts lower-case region codes. *)
 let is_valid_for_region number region =
+  let region = String.uppercase_ascii region in
   match metadata_for number.country_code region with
   | None -> false
   | Some m ->
@@ -245,6 +247,7 @@ module P = struct
       (String.concat ""
          [ "-x ().[]/~";
            String.make 1 Input.dash;
+           String.make 1 Input.prolonged_sound_mark;
            String.make 1 Input.fw_full_stop;
            String.make 1 Input.fw_slash;
            String.make 1 Input.nbsp;
@@ -471,6 +474,8 @@ let maybe_extract_country_code s (meta : T.territory option) =
             else (0, ""))
 
 let parse_exn ?region input =
+  (* A code point takes at most 4 bytes: longer inputs are too long without decoding them. *)
+  if String.length input > 4 * max_input then fail Too_long;
   let s = Input.canonical input in
   if String.length s > max_input then fail Too_long;
   let number = national_number_for_parsing s in

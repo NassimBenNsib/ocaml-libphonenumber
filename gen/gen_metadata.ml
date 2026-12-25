@@ -69,6 +69,20 @@ let parse_lengths s =
            else [ int_of_string part ])
     |> List.sort_uniq compare
 
+module Re_free = struct
+  (* Replaces every occurrence of a literal [sub]. *)
+  let replace_all ~sub ~by s =
+    let n = String.length sub and len = String.length s in
+    let b = Buffer.create len in
+    let rec go i =
+      if i >= len then ()
+      else if i + n <= len && String.sub s i n = sub then (Buffer.add_string b by; go (i + n))
+      else (Buffer.add_char b s.[i]; go (i + 1))
+    in
+    go 0;
+    Buffer.contents b
+end
+
 (* String.replace_first, as Java's replaceFirst with a literal needle. *)
 let replace_first ~sub ~by s =
   let n = String.length sub and len = String.length s in
@@ -115,8 +129,26 @@ let print_format (pattern, format, leading, rule) =
    the raw opening tags, in document order. *)
 let raw_extn_prefixes file =
   let ic = open_in_bin file in
-  let s = really_input_string ic (in_channel_length ic) in
+  let raw = really_input_string ic (in_channel_length ic) in
   close_in ic;
+  (* Comments may mention territories: drop them first. *)
+  let b = Buffer.create (String.length raw) in
+  let rec uncomment i =
+    if i >= String.length raw then ()
+    else if i + 4 <= String.length raw && String.sub raw i 4 = "<!--" then
+      let rec close j = if j + 3 > String.length raw then String.length raw else if String.sub raw j 3 = "-->" then j + 3 else close (j + 1) in
+      uncomment (close (i + 4))
+    else (
+      Buffer.add_char b raw.[i];
+      uncomment (i + 1))
+  in
+  uncomment 0;
+  let s = Buffer.contents b in
+  let decode v =
+    List.fold_left
+      (fun v (entity, c) -> Re_free.replace_all ~sub:entity ~by:c v)
+      v [ ("&lt;", "<"); ("&gt;", ">"); ("&quot;", "\""); ("&apos;", "'"); ("&amp;", "&") ]
+  in
   let tag = "<territory " and key = "preferredExtnPrefix=\"" in
   let rec find_from sub i =
     if i + String.length sub > String.length s then None
@@ -142,7 +174,7 @@ let raw_extn_prefixes file =
           | Some j ->
               let v0 = j + String.length key in
               let v1 = String.index_from opening v0 '"' in
-              Some (String.sub opening v0 (v1 - v0))
+              Some (decode (String.sub opening v0 (v1 - v0)))
         in
         go stop (value :: acc)
   in

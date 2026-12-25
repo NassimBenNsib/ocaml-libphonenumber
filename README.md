@@ -85,25 +85,25 @@ Phonenumber.supported_regions ()
 Phonenumber.metadata_version                  (* "9.0.46" *)
 ```
 
-Region codes are upper-case ISO 3166-1 codes, as in libphonenumber: `"us"` is not accepted.
+Region codes are upper-case ISO 3166-1 codes. As in libphonenumber, `parse ~region:"us"` is refused (unless the number has its own `+` country code) and `country_code_for_region "us"` is `None`; only `is_valid_for_region` also accepts lower case.
 
 ## What it covers
 
 This is the core of libphonenumber's `PhoneNumberUtil`, for every region in its metadata:
 
-- **Parsing:** finding the number in the text, `+` and international prefixes, the country code of the default region written without `+`, national prefixes and their transform rules (Argentina, Mexico…), extensions in libphonenumber's formats, RFC 3966 `tel:` URIs with `phone-context` and `isub`, keypad letters, full-width digits and digits of other scripts.
+- **Parsing:** finding the number in the text (ignoring punctuation of any script around it), `+` and international prefixes, the country code of the default region written without `+`, national prefixes and their transform rules (Argentina, Mexico…), extensions in libphonenumber's formats, RFC 3966 `tel:` URIs with `phone-context` and `isub`, keypad letters, and the decimal digits of every script in Unicode (Arabic-Indic, Devanagari, full-width, Adlam…).
 - **Validation:** possible lengths (including local-only lengths), number types, regions sharing a country code (NANPA, +44, +7…), non-geographic numbers.
 - **Formatting:** E.164, international, national (with national prefix rules) and RFC 3966.
 
 ## How it is tested
 
-The tests compare this library with the reference: [`test/vectors.tsv`](test/vectors.tsv) holds 11,615 inputs with the results of the Python port of libphonenumber ([`phonenumbers`](https://pypi.org/project/phonenumbers/)) at the same metadata version. For each input the test compares the parse result or error, country code, national number, extension, the four formats, validity, possibility, type and region. They all match.
+The tests compare this library with the reference: [`test/vectors.tsv`](test/vectors.tsv) holds 11,639 inputs with the results of the Python port of libphonenumber ([`phonenumbers`](https://pypi.org/project/phonenumbers/)) at the same metadata version. For each input the test compares the parse result or error, country code, national number, extension, the four formats, validity, possibility, type and region. They all match.
 
 The inputs are:
 
 - every example number in the metadata (every region, every number type), written as the bare national number, in national format, in international format and as a `tel:` URI;
 - the same numbers with a digit removed or added;
-- hand-picked inputs: punctuation, prefixes, extensions, URIs, other digit sets, and error cases;
+- hand-picked inputs: punctuation, prefixes, extensions, URIs, digits and punctuation of other scripts, and error cases;
 - 5,000 seeded random inputs mixing all of the above.
 
 A run with 40,000 more random inputs also matched. CI regenerates the vectors with `phonenumbers` and fails if they change, so the expected results always come from the reference.
@@ -131,8 +131,8 @@ Not ported yet: as-you-type formatting, short numbers and emergency numbers, car
 Other differences:
 
 - Extensions are returned with ASCII digits.
-- Unicode is read with a built-in table of digit scripts and symbol blocks rather than the full Unicode database. That only matters for unusual characters: for example, a symbol outside the known blocks at the end of the text makes it not a number instead of being ignored.
-- Compiled patterns are cached: call the library from one domain at a time.
+- Unicode digits and letters come from tables generated from Unicode 16.0 (`tools/gen_unicode.py`). The reference uses the Unicode version of its Python, so characters added in later versions may be read differently.
+- Compiled patterns are cached as they are used, so the library is not thread-safe: serialise calls from several threads or domains.
 
 ## License
 

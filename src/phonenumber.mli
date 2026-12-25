@@ -13,11 +13,13 @@
       | Error e -> prerr_endline (Phonenumber.error_to_string e)
     ]}
 
-    Region codes are upper-case ISO 3166-1 alpha-2 codes, such as ["US"] or ["TN"]. ["001"]
+    Region codes are upper-case ISO 3166-1 alpha-2 codes, such as ["US"] or ["TN"]; as in
+    libphonenumber, only {!is_valid_for_region} also accepts lower case. ["001"]
     stands for non-geographic numbers (such as +800 numbers) in results; it cannot be used as
     the region to parse from.
 
-    The library keeps a cache of compiled patterns: call it from one domain at a time. *)
+    The library fills a cache of compiled patterns as it goes: it is not thread-safe, so
+    serialise calls from several threads or domains. *)
 
 (** A phone number: country calling code, national significant number and extension. *)
 type t = private {
@@ -88,7 +90,8 @@ val is_valid : t -> bool
 
 val is_valid_for_region : t -> string -> bool
 (** Whether the number is valid for this region. A number from Jersey (["JE"]) is valid,
-    but not valid for ["GB"], although they share +44. *)
+    but not valid for ["GB"], although they share +44. As in libphonenumber, the region code
+    may be in either case here. *)
 
 val is_possible : t -> bool
 (** Whether the number has a length used in its country. Faster and looser than
@@ -117,7 +120,9 @@ val pp : Format.formatter -> t -> unit
 (** {1 Numbers and regions} *)
 
 val make : country_code:int -> national_number:string -> ?extension:string -> unit -> t
-(** Builds a number from its parts. @raise Invalid_argument if a part is not digits. *)
+(** Builds a number from its parts.
+    @raise Invalid_argument if [country_code] is not positive, or [national_number] or
+    [extension] is not ASCII digits. *)
 
 val country_code : t -> int
 val national_number : t -> string

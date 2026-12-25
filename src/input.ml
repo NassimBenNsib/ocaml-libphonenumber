@@ -5,10 +5,12 @@
      from a phone keypad (three letters or more) keeps only its ASCII digits;
    - every non-ASCII character that libphonenumber's rules name (full-width plus, dashes,
      spaces, extension labels...) becomes its own control byte, listed below;
-   - other non-ASCII characters become [other_word] (letters, numbers) or [other_symbol];
+   - other non-ASCII characters become [other_word] (letters, numbers) or [other_symbol],
+     using the Unicode tables of Unicode_data;
    - ASCII control characters, which never take part in a number, become [other_symbol]. *)
 
-let dash = '\x01' (* U+2010-2015, U+2212, U+30FC, U+FF0D *)
+let dash = '\x01' (* U+2010-2015, U+2212, U+FF0D *)
+let prolonged_sound_mark = '\x07' (* U+30FC: punctuation for libphonenumber, but a letter *)
 let fw_full_stop = '\x02' (* U+FF0E *)
 let fw_slash = '\x03' (* U+FF0F *)
 let nbsp = '\x04' (* U+00A0 *)
@@ -30,23 +32,22 @@ let cyr_be = '\x1a' (* U+0431, U+0411 *)
 let other_word = '\x1b'
 let other_symbol = '\x1c'
 
-let digit_zeros =
-  [ 0x0660; 0x06F0; 0x07C0; 0x0966; 0x09E6; 0x0A66; 0x0AE6; 0x0B66; 0x0BE6; 0x0C66; 0x0CE6; 0x0D66;
-    0x0DE6; 0x0E50; 0x0ED0; 0x0F20; 0x1040; 0x1090; 0x17E0; 0x1810; 0x1946; 0x19D0; 0x1A80; 0x1A90;
-    0x1B50; 0x1BB0; 0x1C40; 0x1C50; 0xA620; 0xA8D0; 0xA900; 0xA9D0; 0xA9F0; 0xAA50; 0xABF0; 0xFF10 ]
+(* The largest i with fst (a.(i)) <= u, or -1. *)
+let floor_index key a u =
+  let rec go lo hi = if lo > hi then hi else
+    let mid = (lo + hi) / 2 in
+    if key a.(mid) <= u then go (mid + 1) hi else go lo (mid - 1)
+  in
+  go 0 (Array.length a - 1)
 
-let digit_of u = List.find_map (fun z -> if u >= z && u <= z + 9 then Some (u - z) else None) digit_zeros
+let digit_of u =
+  let i = floor_index Fun.id Unicode_data.digit_zeros u in
+  if i >= 0 && u - Unicode_data.digit_zeros.(i) <= 9 then Some (u - Unicode_data.digit_zeros.(i)) else None
 
-let in_ranges u ranges = List.exists (fun (lo, hi) -> u >= lo && u <= hi) ranges
-
-(* Non-ASCII characters that are neither letters nor numbers: libphonenumber strips them from
-   the end of the input. Approximated by blocks of punctuation and symbols. *)
-let symbol_ranges =
-  [ (0x0080, 0x00A9); (0x00AB, 0x00B1); (0x00B4, 0x00B4); (0x00B6, 0x00B8); (0x00BB, 0x00BB);
-    (0x00BF, 0x00BF); (0x00D7, 0x00D7); (0x00F7, 0x00F7); (0x0300, 0x036F); (0x2000, 0x206F);
-    (0x20A0, 0x20FF); (0x2190, 0x245F); (0x2500, 0x2BFF); (0x2E00, 0x2E7F); (0x3000, 0x3004);
-    (0x3008, 0x3020); (0x3030, 0x3030); (0xE000, 0xF8FF); (0xFE30, 0xFE4F); (0xFF01, 0xFF0F);
-    (0xFF1A, 0xFF20); (0xFF3B, 0xFF40); (0xFF5B, 0xFF65); (0x1F000, 0x1FAFF) ]
+(* Letters and numbers: what libphonenumber keeps at the end of the input. *)
+let is_word u =
+  let i = floor_index fst Unicode_data.word_ranges u in
+  i >= 0 && u <= snd Unicode_data.word_ranges.(i)
 
 let map_code_point u =
   if u < 0x80 then
@@ -56,7 +57,8 @@ let map_code_point u =
     | Some d -> Char.chr (0x80 + d)
     | None -> (
         match u with
-        | 0x2010 | 0x2011 | 0x2012 | 0x2013 | 0x2014 | 0x2015 | 0x2212 | 0x30FC | 0xFF0D -> dash
+        | 0x2010 | 0x2011 | 0x2012 | 0x2013 | 0x2014 | 0x2015 | 0x2212 | 0xFF0D -> dash
+        | 0x30FC -> prolonged_sound_mark
         | 0xFF0E -> fw_full_stop
         | 0xFF0F -> fw_slash
         | 0x00A0 -> nbsp
@@ -75,7 +77,7 @@ let map_code_point u =
         | 0x0434 | 0x0414 -> cyr_de
         | 0x043E | 0x041E -> cyr_o
         | 0x0431 | 0x0411 -> cyr_be
-        | _ -> if in_ranges u symbol_ranges then other_symbol else other_word)
+        | _ -> if is_word u then other_word else other_symbol)
 
 (** The input with one byte per code point; invalid UTF-8 counts as symbols. *)
 let canonical s =
@@ -105,6 +107,6 @@ let is_plus c = c = '+' || c = fw_plus
 
 (* Characters Python's \w (with #) keeps at the end of the input. *)
 let is_kept_at_end c =
-  is_digit c || is_alpha c || c = '#'
+  is_digit c || is_alpha c || c = '#' || c = prolonged_sound_mark
   || (c >= fw_x && c <= fw_i)
   || (c >= o_acute && c <= other_word)

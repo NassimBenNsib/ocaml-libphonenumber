@@ -75,6 +75,13 @@ let test_api () =
   Alcotest.(check (option string)) "main region" (Some "US") (P.main_region_for_country_code 1);
   Alcotest.(check bool) "JE valid for JE" true
     (P.is_valid_for_region (P.parse_exn "+44 1534 456789") "JE");
+  Alcotest.(check bool) "is_valid_for_region takes either case, as libphonenumber" true
+    (P.is_valid_for_region (P.parse_exn "+44 1534 456789") "je");
+  Alcotest.check_raises "make rejects a zero country code"
+    (Invalid_argument "Phonenumber.make: country_code must be positive")
+    (fun () -> ignore (P.make ~country_code:0 ~national_number:"1" ()));
+  Alcotest.(check bool) "a huge input is too long" true
+    (P.parse ~region:"US" (String.make 10_000_000 '1') = Error P.Too_long);
   Alcotest.(check bool) "JE not valid for GB" false
     (P.is_valid_for_region (P.parse_exn "+44 1534 456789") "GB");
   Alcotest.check number "make" n (P.make ~country_code:216 ~national_number:"71234567" ());
