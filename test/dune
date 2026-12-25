@@ -1,0 +1,4 @@
+(test
+ (name test_phonenumber)
+ (libraries libphonenumber alcotest)
+ (deps vectors.tsv))

@@ -1,0 +1,14 @@
+(library
+ (name phonenumber)
+ (public_name libphonenumber)
+ (libraries re))
+
+(rule
+ (targets metadata_data.ml)
+ (deps
+  (:xml %{project_root}/data/PhoneNumberMetadata.xml)
+  (:version %{project_root}/data/VERSION))
+ (action
+  (with-stdout-to
+   %{targets}
+   (run %{exe:../gen/gen_metadata.exe} %{xml} %{version}))))

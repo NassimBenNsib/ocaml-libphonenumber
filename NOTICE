@@ -1,0 +1,7 @@
+ocaml-libphonenumber
+Copyright 2026 NassimBenNsib
+
+This product is an OCaml port of parts of libphonenumber, and includes its phone number
+metadata (data/PhoneNumberMetadata.xml), both developed by Google and the libphonenumber
+contributors and licensed under the Apache License, Version 2.0:
+https://github.com/google/libphonenumber
